@@ -57,6 +57,14 @@
       "types": "./dist/tiptap/index.d.ts",
       "default": "./dist/tiptap/index.js"
     },
+    "./core": {
+      "types": "./src/core/index.ts",
+      "default": "./src/core/index.ts"
+    },
+    "./svelte": {
+      "types": "./src/svelte/index.ts",
+      "default": "./src/svelte/index.ts"
+    },
     "./test": "./src/test.ts",
     "./_generated/component.js": {
       "types": "./dist/component/_generated/component.d.ts"
@@ -76,8 +84,10 @@
     "@blocknote/react": ">=0.31.0 <=1.0.0",
     "@tiptap/core": "^2.7.0 || ^3.10.7",
     "convex": "^1.24.8",
+    "convex-svelte": ">=0.0.12",
     "react": "^18.3.1 || ^19.0.0",
-    "react-dom": "^18.3.1 || ^19.0.0"
+    "react-dom": "^18.3.1 || ^19.0.0",
+    "svelte": "^5.0.0"
   },
   "peerDependenciesMeta": {
     "@blocknote/core": {
@@ -87,6 +97,12 @@
       "optional": true
     },
     "@blocknote/react": {
+      "optional": true
+    },
+    "convex-svelte": {
+      "optional": true
+    },
+    "svelte": {
       "optional": true
     }
   },
