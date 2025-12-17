@@ -7,7 +7,7 @@
     "email": "support@convex.dev",
     "url": "https://github.com/get-convex/prosemirror-sync/issues"
   },
-  "version": "0.2.0",
+  "version": "0.3.0-alpha",
   "license": "Apache-2.0",
   "keywords": [
     "convex",
@@ -132,7 +132,9 @@
     "@types/ws": "8.18.1",
     "@vitejs/plugin-react": "5.0.4",
     "chokidar-cli": "3.0.0",
-    "convex": "1.29.0",
+    "convex": "file:../convex-js",
+    "convex-helpers": "file:../convex-helpers/packages/convex-helpers",
+    "convex-svelte": "file:../convex-svelte",
     "convex-test": "0.0.38",
     "cpy-cli": "6.0.0",
     "eslint": "9.38.0",
@@ -143,6 +145,7 @@
     "prettier": "3.6.2",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "svelte": "^5.0.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.46.2",
     "vite": "6.4.1",
