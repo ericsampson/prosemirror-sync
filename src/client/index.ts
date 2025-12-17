@@ -4,6 +4,7 @@ import {
   type GenericMutationCtx,
   type GenericQueryCtx,
   mutationGeneric,
+  paginationOptsValidator,
   queryGeneric,
 } from "convex/server";
 import { v, type VString } from "convex/values";
@@ -23,6 +24,18 @@ export type RunMutationCtx = {
 };
 
 export class ProsemirrorSync<Id extends string = string> {
+  /**
+   * Helper to use the authenticated user's subject as the shard key.
+   * @example
+   * ```ts
+   * syncApi({ getShard: ProsemirrorSync.getSubjectShard })
+   * ```
+   */
+  static getSubjectShard = async (ctx: GenericMutationCtx<GenericDataModel>) => {
+    const identity = await ctx.auth.getUserIdentity();
+    return identity?.subject;
+  };
+
   /**
    * Backend API for the ProsemirrorSync component.
    * Responsible for exposing the `sync` API to the client, and having
@@ -212,6 +225,20 @@ export class ProsemirrorSync<Id extends string = string> {
      * @default true
      */
     pruneSnapshots?: boolean;
+    /**
+     * Optional callback to compute a shard key for snapshots.
+     * Enables efficient filtering via the `by_shard` index.
+     * Use `ProsemirrorSync.getSubjectShard` to shard by auth subject.
+     * @param ctx - A Convex mutation context.
+     * @returns The shard key to store, or undefined to skip.
+     * @example
+     * ```ts
+     * syncApi({ getShard: ProsemirrorSync.getSubjectShard })
+     * ```
+     */
+    getShard?: (
+      ctx: GenericMutationCtx<DataModel>,
+    ) => string | undefined | Promise<string | undefined>;
   }) {
     const id = v.string() as VString<Id>;
     return {
@@ -250,9 +277,11 @@ export class ProsemirrorSync<Id extends string = string> {
           if (opts?.onSnapshot) {
             await opts.onSnapshot(ctx, args.id, args.content, args.version);
           }
+          const shard = await opts?.getShard?.(ctx);
           await ctx.runMutation(this.component.lib.submitSnapshot, {
             ...args,
             pruneSnapshots: opts?.pruneSnapshots,
+            shard,
           });
         },
       }),
@@ -290,6 +319,38 @@ export class ProsemirrorSync<Id extends string = string> {
             await opts.checkWrite(ctx, args.id);
           }
           return ctx.runMutation(this.component.lib.submitSteps, args);
+        },
+      }),
+      /**
+       * Fulltext search across snapshot content with pagination.
+       * Pass shard to filter results efficiently (requires getShard option).
+       * Without shard filter, searches all snapshots.
+       *
+       * @example
+       * ```ts
+       * // First page
+       * const page1 = await ctx.runQuery(api.sync.searchSnapshots, {
+       *   query: "meeting",
+       *   shard: currentShard,
+       *   paginationOpts: { numItems: 10, cursor: null },
+       * });
+       *
+       * // Next page
+       * const page2 = await ctx.runQuery(api.sync.searchSnapshots, {
+       *   query: "meeting",
+       *   shard: currentShard,
+       *   paginationOpts: { numItems: 10, cursor: page1.continueCursor },
+       * });
+       * ```
+       */
+      searchSnapshots: queryGeneric({
+        args: {
+          query: v.string(),
+          shard: v.optional(v.string()),
+          paginationOpts: paginationOptsValidator,
+        },
+        handler: async (ctx, args) => {
+          return ctx.runQuery(this.component.lib.searchSnapshots, args);
         },
       }),
     };

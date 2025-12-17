@@ -279,4 +279,106 @@ describe("prosemirror lib", () => {
     expect(content2).toEqual("content");
     expect(version2).toEqual(1);
   });
+
+  test("submitSnapshot stores shard on version 1", async () => {
+    const t = convexTest(schema, modules);
+    const id = crypto.randomUUID();
+    const shard = "shard123";
+    await t.mutation(api.lib.submitSnapshot, {
+      id,
+      version: 1,
+      content: "content",
+      shard,
+    });
+    // Verify shard was stored by checking the DB directly
+    const snapshot = await t.run(async (ctx) => {
+      return ctx.db
+        .query("snapshots")
+        .withIndex("id_version", (q) => q.eq("id", id).eq("version", 1))
+        .first();
+    });
+    expect(snapshot?.shard).toEqual(shard);
+  });
+
+  test("submitSnapshot inherits shard from version 1", async () => {
+    const t = convexTest(schema, modules);
+    const id = crypto.randomUUID();
+    const shard = "shard123";
+    // Create version 1 with shard
+    await t.mutation(api.lib.submitSnapshot, {
+      id,
+      version: 1,
+      content: "content",
+      shard,
+    });
+    // Create version 2 without explicitly passing shard
+    await t.mutation(api.lib.submitSnapshot, {
+      id,
+      version: 2,
+      content: "content2",
+    });
+    // Verify shard was inherited
+    const snapshot = await t.run(async (ctx) => {
+      return ctx.db
+        .query("snapshots")
+        .withIndex("id_version", (q) => q.eq("id", id).eq("version", 2))
+        .first();
+    });
+    expect(snapshot?.shard).toEqual(shard);
+  });
+
+  test("searchSnapshots filters by shard", async () => {
+    const t = convexTest(schema, modules);
+    const id1 = crypto.randomUUID();
+    const id2 = crypto.randomUUID();
+    const shard1 = "shard1";
+    const shard2 = "shard2";
+    // Create snapshots for different shards
+    await t.mutation(api.lib.submitSnapshot, {
+      id: id1,
+      version: 1,
+      content: "hello world from shard1",
+      shard: shard1,
+    });
+    await t.mutation(api.lib.submitSnapshot, {
+      id: id2,
+      version: 1,
+      content: "hello world from shard2",
+      shard: shard2,
+    });
+    // Search with shard filter - should only find shard1's document
+    const results = await t.query(api.lib.searchSnapshots, {
+      query: "hello",
+      shard: shard1,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(results.page.length).toEqual(1);
+    expect(results.page[0].shard).toEqual(shard1);
+    expect(results.page[0].content).toContain("shard1");
+  });
+
+  test("searchSnapshots returns all when shard not provided", async () => {
+    const t = convexTest(schema, modules);
+    const id1 = crypto.randomUUID();
+    const id2 = crypto.randomUUID();
+    // Create snapshots with different shards
+    await t.mutation(api.lib.submitSnapshot, {
+      id: id1,
+      version: 1,
+      content: "unique searchterm abc",
+      shard: "shard1",
+    });
+    await t.mutation(api.lib.submitSnapshot, {
+      id: id2,
+      version: 1,
+      content: "unique searchterm xyz",
+      shard: "shard2",
+    });
+    // Search without shard filter - should find both
+    const results = await t.query(api.lib.searchSnapshots, {
+      query: "searchterm",
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(results.page.length).toEqual(2);
+  });
 });

@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
 import {
   mutation,
   type MutationCtx,
@@ -18,6 +19,8 @@ export const submitSnapshot = mutation({
     version: v.number(),
     content: v.string(),
     pruneSnapshots: v.optional(v.boolean()),
+    // Optional shard key for partitioning/filtering documents
+    shard: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -36,10 +39,21 @@ export const submitSnapshot = mutation({
           `with different content: ${existing.content} !== ${args.content}`,
       );
     }
+    // For new documents (version 1), use the provided shard
+    // For subsequent snapshots, inherit shard from the original snapshot
+    let shard = args.shard;
+    if (args.version > 1 && !shard) {
+      const originalSnapshot = await ctx.db
+        .query("snapshots")
+        .withIndex("id_version", (q) => q.eq("id", args.id).eq("version", 1))
+        .first();
+      shard = originalSnapshot?.shard;
+    }
     await ctx.db.insert("snapshots", {
       id: args.id,
       version: args.version,
       content: args.content,
+      shard,
     });
     if (args.version > 1 && args.pruneSnapshots) {
       // Delete all older snapshots, except the original one.
@@ -335,3 +349,28 @@ export const deleteDocument = mutation({
     });
   },
 });
+
+/**
+ * Fulltext search across snapshot content with pagination.
+ * Optionally filter by shard for efficient partitioned search.
+ */
+export const searchSnapshots = query({
+  args: {
+    query: v.string(),
+    shard: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    return ctx.db
+      .query("snapshots")
+      .withSearchIndex("search_content", (q) => {
+        const search = q.search("content", args.query);
+        if (args.shard) {
+          return search.eq("shard", args.shard);
+        }
+        return search;
+      })
+      .paginate(args.paginationOpts);
+  },
+});
+

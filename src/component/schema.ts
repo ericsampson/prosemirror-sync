@@ -8,7 +8,15 @@ export default defineSchema({
     id: v.string(),
     version: v.number(),
     content: v.string(),
-  }).index("id_version", ["id", "version"]),
+    // Optional shard key for partitioning/filtering documents
+    shard: v.optional(v.string()),
+  })
+    .index("id_version", ["id", "version"])
+    .index("by_shard", ["shard"])
+    .searchIndex("search_content", {
+      searchField: "content",
+      filterFields: ["shard"],
+    }),
   deltas: defineTable({
     id: v.string(),
     // The version of the last step.
