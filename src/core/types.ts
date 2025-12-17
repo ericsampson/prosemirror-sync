@@ -79,24 +79,3 @@ export type UseTiptapSync = (
   opts?: TiptapSyncOptions,
 ) => TiptapSyncResult;
 
-/**
- * Interface for the Convex client that syncExtension needs.
- * Both ConvexReactClient and browser ConvexClient (via adapter) satisfy this.
- */
-export interface SyncCompatibleClient {
-  mutation<T>(
-    fn: unknown,
-    args: Record<string, unknown>,
-  ): Promise<T>;
-  query<T>(
-    fn: unknown,
-    args: Record<string, unknown>,
-  ): Promise<T>;
-  watchQuery(
-    fn: unknown,
-    args: Record<string, unknown>,
-  ): {
-    onUpdate(callback: () => void): () => void;
-    localQueryResult(): unknown;
-  };
-}
