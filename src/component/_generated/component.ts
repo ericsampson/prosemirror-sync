@@ -75,6 +75,37 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null | number,
         Name
       >;
+      searchSnapshots: FunctionReference<
+        "query",
+        "internal",
+        {
+          query: string;
+          shard?: string;
+          paginationOpts: {
+            numItems: number;
+            cursor: string | null;
+            endCursor?: string | null;
+            id?: number;
+            maximumRowsRead?: number;
+            maximumBytesRead?: number;
+          };
+        },
+        {
+          page: Array<{
+            _id: string;
+            _creationTime: number;
+            id: string;
+            version: number;
+            content: string;
+            shard?: string;
+          }>;
+          isDone: boolean;
+          continueCursor: string;
+          splitCursor?: string | null;
+          pageStatus?: "SplitRecommended" | "SplitRequired" | null;
+        },
+        Name
+      >;
       submitSnapshot: FunctionReference<
         "mutation",
         "internal",
@@ -82,6 +113,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           content: string;
           id: string;
           pruneSnapshots?: boolean;
+          shard?: string;
           version: number;
         },
         null,
